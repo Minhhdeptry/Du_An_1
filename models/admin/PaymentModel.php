@@ -27,10 +27,11 @@ class PaymentModel
         'ZALOPAY' => 'ZaloPay',
     ];
 
+
     public function __construct($pdo = null)
     {
         if ($pdo) {
-            $this->pdo = $pdo;  // Dùng chung kết nối
+            $this->pdo = $pdo;  
         } else {
             require_once "./commons/function.php";
             $this->pdo = connectDB();
@@ -60,37 +61,49 @@ class PaymentModel
             return [];
         }
     }
-
-    /** ========================
-     *  🔥 TỰ ĐỘNG TẠO PAYMENT KHI TẠO BOOKING
-     *  ======================== */
+    
     public function createInitialPayment($booking_id, $total_amount)
     {
-        if (!$booking_id || !$total_amount) {
-            error_log("Invalid data for payment");
-            return null;
+        if (!$this->pdo) {
+            throw new Exception("PDO not injected into PaymentModel");
         }
+//         if (!$booking_id || !$total_amount) {
+//             error_log("Invalid data for payment");
+//             return null;
+//         }
 
-        try {
-            $payment_code = $this->generatePaymentCode();
+//         try {
+//             $payment_code = $this->generatePaymentCode();
 
-            $sql = "INSERT INTO payments 
-                (payment_code, booking_id, amount, type, method, status, created_at)
-                VALUES (:code, :booking_id, :amount, 'FULL', 'BANK_TRANSFER', 'PENDING', NOW())";
+//             $sql = "INSERT INTO payments 
+//                 (payment_code, booking_id, amount, type, method, status, created_at)
+//                 VALUES (:code, :booking_id, :amount, 'FULL', 'BANK_TRANSFER', 'PENDING', NOW())";
 
-            $stmt = $this->pdo->prepare($sql);
-            $stmt->execute([
-                ':code' => $payment_code,
-                ':booking_id' => $booking_id,
-                ':amount' => $total_amount,
-            ]);
+//             $stmt = $this->pdo->prepare($sql);
+//             $stmt->execute([
+//                 ':code' => $payment_code,
+//                 ':booking_id' => $booking_id,
+//                 ':amount' => $total_amount,
+//             ]);
 
-            return $this->pdo->lastInsertId();
+//             return $this->pdo->lastInsertId();
 
-        } catch (\Throwable $e) {
-            error_log("CreateInitialPayment Error: " . $e->getMessage());
-            return null;
-        }
+//         } catch (\Throwable $e) {
+//             error_log("CreateInitialPayment Error: " . $e->getMessage());
+//             return null;
+//         }
+
+        $sql = "INSERT INTO payments 
+            (booking_id, amount, type, method, status)
+            VALUES (:booking_id, :amount, 'FULL', 'TRANSFER', 'PENDING')";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':booking_id' => $booking_id,
+            ':amount' => $total_amount,
+        ]);
+
+        return $this->pdo->lastInsertId();
     }
 
 
@@ -143,7 +156,6 @@ class PaymentModel
             $this->pdo->commit();
 
             return ['ok' => true, 'payment_id' => $payment_id];
-
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -251,7 +263,6 @@ class PaymentModel
             } else {
                 return 'DEPOSIT_PAID';
             }
-
         } catch (\Throwable $e) {
             error_log("GetPaymentStatus Error: " . $e->getMessage());
             return 'PENDING';
@@ -272,8 +283,7 @@ class PaymentModel
             $stmt->execute([$booking_id]);
             $booking = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            if (!$booking)
-                return;
+            if (!$booking) return;
 
             // Không update nếu đã COMPLETED hoặc CANCELED
             if (in_array($booking['status'], ['COMPLETED', 'CANCELED'])) {
@@ -306,7 +316,6 @@ class PaymentModel
                 ");
                 $stmt->execute([$booking_id, $logMessage]);
             }
-
         } catch (\Throwable $e) {
             error_log("UpdateBookingStatusAuto Error: " . $e->getMessage());
         }
@@ -340,7 +349,6 @@ class PaymentModel
             $this->pdo->commit();
 
             return ['ok' => true];
-
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -396,7 +404,6 @@ class PaymentModel
             $this->pdo->commit();
 
             return ['ok' => true];
-
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();

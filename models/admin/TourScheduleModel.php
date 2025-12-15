@@ -42,7 +42,6 @@ class TourScheduleModel
         try {
             $today = date('Y-m-d');
 
-            // ✅ CASE 1: Tour quá lịch + KHÔNG có booking → CLOSED
             $sql1 = "UPDATE tour_schedule ts
                      SET ts.status = 'CLOSED'
                      WHERE ts.return_date < ?
@@ -55,7 +54,6 @@ class TourScheduleModel
             $stmt1 = $this->pdo->prepare($sql1);
             $stmt1->execute([$today]);
 
-            // ✅ CASE 2: Tour quá lịch + CÓ booking → FINISHED
             $sql2 = "UPDATE tour_schedule ts
                      SET ts.status = 'FINISHED'
                      WHERE ts.return_date < ?
@@ -68,7 +66,6 @@ class TourScheduleModel
             $stmt2 = $this->pdo->prepare($sql2);
             $stmt2->execute([$today]);
 
-            // ✅ CASE 3: Tour chưa đến lịch → OPEN (nếu đang là CLOSED)
             $sql3 = "UPDATE tour_schedule
                      SET status = 'OPEN'
                      WHERE depart_date >= ?
@@ -115,8 +112,13 @@ class TourScheduleModel
         $stmt->execute([$id]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
+    private function getTourType(int $tourId): string
+    {
+        $stmt = $this->pdo->prepare("SELECT tour_type FROM tour_category WHERE id = ?");
+        $stmt->execute([$tourId]);
+        return $stmt->fetchColumn() ?: 'REGULAR';
+    }
 
-    // ✅ FIX: Tạo lịch mới
     public function store($data)
     {
         try {
@@ -164,7 +166,6 @@ class TourScheduleModel
         }
     }
 
-    // ✅ FIX: Cập nhật lịch
     public function update($id, $data)
     {
         try {
